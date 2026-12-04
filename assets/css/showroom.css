@@ -197,6 +197,9 @@ main{position:absolute;inset:0}
 #plano .cod{font:700 1.3px var(--ui);fill:#1E2420}
 #plano .amen{fill:var(--bosque);stroke:#fff;stroke-width:.25}
 #plano .amen-t{font:600 1.3px var(--ui);fill:#1E2420;text-anchor:middle}
+#plano.con-imagen .u:hover .chip,#plano.con-imagen .u:focus-visible .chip{fill:#E6EFE3;stroke:var(--bosque);stroke-width:.2}
+#plano.con-imagen .u.sel .chip{fill:var(--bosque)}
+#planta2d3d button[data-v="3d"]:not([aria-pressed="true"]){opacity:.6}
 #plano.con-imagen .hoja,#plano.con-imagen .zona,#plano.con-imagen .muro,#plano.con-imagen .nucleo,#plano.con-imagen .eje,#plano.con-imagen .rotulo,#plano.con-imagen .cajetin,#plano.con-imagen .cajetin-t{display:none}
 
 .riel{position:absolute;z-index:20;right:max(16px,env(safe-area-inset-right,0px));top:calc(74px + env(safe-area-inset-top,0px));bottom:calc(90px + env(safe-area-inset-bottom,0px));

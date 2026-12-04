@@ -17,7 +17,7 @@
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const leer = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
-  const S = { datos: null, vista: null, piso: null, unidad: null, unidadModelo: null, panel: "tour", render: 1, comp: [] };
+  const S = { planta: "2d", datos: null, vista: null, piso: null, unidad: null, unidadModelo: null, panel: "tour", render: 1, comp: [] };
   const nombrePiso = p => p === "PB" ? "Planta baja" : p === "T" ? "Terraza" : `Piso ${p}`;
   const unidad = c => S.datos.unidades.find(u => u.codigo === c);
   const tipologia = u => S.datos.tipologias.find(t => t.tipologia === u.tipologia) || {};
@@ -147,6 +147,7 @@
     $("#btnVolver").hidden = !(v === "pisos" || SECCIONES.includes(v));
     $("#btnFicha").hidden = v !== "unidad";
     $("#diaNoche").hidden = v !== "masterplan";
+    $("#planta2d3d").hidden = !(v === "pisos" && IMG.plantas);
     $("#btnVolverPisos").hidden = v !== "unidad";
     $("#btnPantalla").hidden = !document.fullscreenEnabled;
     $("#marca").hidden = !inm || v === "inicio";
@@ -222,11 +223,29 @@
 
   function dibujarPlano(p) {
     const svg = $("#plano");
-    const conImg = !!IMG.plantas;
+    const PL = CFG.plantas || {}, arch = (PL.archivo || {})[p.piso];
+    const conImg = !!(IMG.plantas && arch);
     svg.classList.toggle("con-imagen", conImg);
-    svg.setAttribute("viewBox", conImg ? `0 0 100 ${y(100)}` : `9 ${y(9)} 59.5 ${y(87) - y(9)}`);
+    if (conImg) {
+      // planta pintada: la imagen manda el tamaño; los puntos van en % de la imagen
+      const r = PL.alto / PL.ancho, yy = v => +(v * r).toFixed(2), s = 2.1;
+      const tres = S.planta === "3d" && IMG.plantas3d;
+      svg.setAttribute("viewBox", `0 0 100 ${yy(100)}`);
+      let h = `<image href="assets/img/${tres ? "plantas3d" : "plantas"}/${esc(arch)}.webp" x="0" y="0" width="100" height="${yy(100)}" preserveAspectRatio="xMidYMid meet"/>`;
+      h += p.unidades.map(u => {
+        const pt = (PL.puntos || {})[u.codigo] || [u.x, u.y];
+        const px = pt[0], py = yy(pt[1]), w = 7.4 * s, hh = 2.8 * s;
+        return `<g class="u ${esc(u.estado)}" data-c="${esc(u.codigo)}" tabindex="0" role="button" aria-label="Unidad ${esc(u.codigo)}, ${esc(u.tipo)}, ${fmt(u.m2_total)} m², ${esc(ESTADO_TXT[u.estado])}">
+          <rect class="chip" x="${(px - w / 2).toFixed(2)}" y="${(py - hh / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${hh.toFixed(2)}" rx="${(hh / 2).toFixed(2)}"/>
+          <circle class="pto" cx="${(px - w / 2 + 1.35 * s).toFixed(2)}" cy="${py}" r="${(.62 * s).toFixed(2)}"/>
+          <text class="cod" x="${(px - w / 2 + 2.35 * s).toFixed(2)}" y="${(py + .46 * s).toFixed(2)}" style="font-size:${(1.3 * s).toFixed(2)}px">${esc(u.codigo)}</text></g>`;
+      }).join("");
+      svg.innerHTML = h;
+      marcarSeleccion();
+      return;
+    }
+    svg.setAttribute("viewBox", `9 ${y(9)} 59.5 ${y(87) - y(9)}`);
     let h = "";
-    if (conImg) h += `<image href="assets/img/plantas/${esc(p.piso.toLowerCase())}.webp" x="0" y="0" width="100" height="${y(100)}" preserveAspectRatio="xMidYMid meet"/>`;
     // hoja de dibujo, ejes, contorno y cajetín
     h += `<rect class="hoja" x="10" y="${y(10)}" width="57.5" height="${y(86) - y(10)}" rx=".6"/>`;
     [X4[0], X4[4]].forEach(x => h += `<line class="eje" x1="${x}" y1="${y(12.5)}" x2="${x}" y2="${y(84)}"/>`);
@@ -242,7 +261,7 @@
       h += p.unidades.map(u => {
         const c = col(u.x, xs), arriba = u.y < 50;
         const x0 = xs[c], x1 = xs[c + 1], y0 = arriba ? Y[0] : Y[2], y1 = arriba ? Y[1] : Y[3];
-        const px = conImg ? u.x : (x0 + x1) / 2, py = conImg ? y(u.y) : y((y0 + y1) / 2);
+        const px = (x0 + x1) / 2, py = y((y0 + y1) / 2);
         const w = 7.4;
         return `<g class="u ${esc(u.estado)}" data-c="${esc(u.codigo)}" tabindex="0" role="button" aria-label="Unidad ${esc(u.codigo)}, ${esc(u.tipo)}, ${fmt(u.m2_total)} m², ${esc(ESTADO_TXT[u.estado])}">
           <rect class="zona" x="${x0}" y="${y(y0)}" width="${+(x1 - x0).toFixed(2)}" height="${+(y(y1) - y(y0)).toFixed(2)}"/>
@@ -535,6 +554,12 @@
     $("#btnVolverPisos").onclick = () => { location.hash = `pisos/${encodeURIComponent(S.unidadModelo.codigo)}`; };
     $("#btnFicha").onclick = () => abrirFicha(S.unidadModelo);
     $$("#diaNoche button").forEach(b => b.onclick = () => setModo(b.dataset.modo));
+    $$("#planta2d3d button").forEach(b => b.onclick = () => {
+      if (b.dataset.v === "3d" && !IMG.plantas3d) { avisar("La planta 3D renderizada se suma muy pronto."); return; }
+      S.planta = b.dataset.v;
+      $$("#planta2d3d button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      const p = S.datos.pisos.find(x => x.piso === S.piso); if (p) dibujarPlano(p);
+    });
 
     zExt = crearZoom($("#lienzoExt"), $("#movExt"), e => { const n = e.target.closest(".nivel"); if (n) location.hash = `pisos/${encodeURIComponent(n.dataset.piso)}`; });
     zPlano = crearZoom($("#lienzoPlano"), $("#movPlano"), e => { const g = e.target.closest(".u"); if (g) abrirTarjeta(unidad(g.dataset.c)); });
