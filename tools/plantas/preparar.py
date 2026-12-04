@@ -13,7 +13,7 @@ import argparse, json, os, re, subprocess, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
 
-DPI = 400
+DPI = int(os.environ.get('PLANTAS_DPI', '700'))
 ESC = DPI / 72.0
 
 def render(pdf, tmp):
@@ -70,7 +70,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--salida', required=True)
     ap.add_argument('--margen', type=float, default=10, help='margen en puntos alrededor del dibujo')
-    ap.add_argument('--alto', type=int, default=2600, help='alto final en px')
+    ap.add_argument('--alto', type=int, default=5200, help='alto final en px (5200 alcanza para zoom x5 nítido)')
+    ap.add_argument('--calidad', type=int, default=92)
     ap.add_argument('pares', nargs='+')
     a = ap.parse_args()
     os.makedirs(a.salida, exist_ok=True)
@@ -99,7 +100,7 @@ def main():
         rec = d['img'].crop((x0, y0, x1, y1))
         t = sin_fondo(rec).resize((fw, fh), Image.LANCZOS)
         p = os.path.join(a.salida, nom + '.webp')
-        t.save(p, 'WEBP', quality=88, method=6)
+        t.save(p, 'WEBP', quality=a.calidad, method=6, alpha_quality=100)
         rot = [dict(t=r['t'], x=round((r['x'] * ESC - x0) / cw * 100, 2), y=round((r['y'] * ESC - y0) / ch * 100, 2)) for r in d['rot']]
         meta['imagenes'][nom] = rot
         print(f'{nom}: {fw}x{fh}  {os.path.getsize(p)/1e3:.0f} KB  {len(rot)} unidades')

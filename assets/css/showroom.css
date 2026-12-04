@@ -124,7 +124,9 @@ main{position:absolute;inset:0}
 .escena{position:absolute;inset:0;overflow:hidden}
 .lienzo{position:absolute;inset:0;touch-action:none;cursor:grab;overflow:hidden}
 .lienzo.arrastrando{cursor:grabbing}
-.lienzo-mov{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+.lienzo-mov{position:absolute;inset:0;transform-origin:0 0}
+/* will-change solo mientras se arrastra: si queda fijo, el navegador agranda la imagen ya rasterizada y el zoom se ve borroso */
+.lienzo.arrastrando .lienzo-mov{will-change:transform}
 .pendiente{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
 .pendiente span{font:500 12.5px var(--ui);letter-spacing:.06em;color:var(--vidrio-tinta);background:var(--vidrio);border:1px solid var(--vidrio-borde);padding:9px 16px;border-radius:999px;backdrop-filter:blur(10px)}
 
