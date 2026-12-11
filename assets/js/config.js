@@ -21,18 +21,29 @@ window.SHOWROOM_CONFIG = {
   tiempoEspera: 8,
 
   // Imágenes fijas del sitio. Cuando subas cada grupo, cambiá su false por true.
-  //   plantas:  assets/img/plantas/pb.webp, 1-4.webp, 5-6.webp, 7-8.webp, t.webp (ver «plantas» abajo)
+  //   plantas:  assets/img/plantas/pb.svg, 1-4.svg, 5-6.svg, 7-8.svg, t.svg (ver «plantas» abajo)
+  //             y la planta de cada tipología en assets/img/tipologias/<A|B|C|D>/planta.svg
   //   fachada:  assets/img/fachada/dia.webp y noche.webp (misma cámara)
   //   renders:  assets/img/tipologias/A/render-1.webp … render-3.webp (A, B, C y D)
   imagenes: { plantas: true, plantas3d: false, fachada: false, renders: false },
 
-  // Plantas pintadas (tools/plantas/preparar.py). Archivo por piso, tamaño en px y punto de cada
-  // unidad en porcentaje de la imagen (sale de los rótulos del PDF). Las plantas 3D renderizadas van en
-  // assets/img/plantas3d/ con el mismo nombre y el mismo encuadre; se activan con imagenes.plantas3d.
+  // Plantas generales en vector (tools/plantas/preparar.py, desde el PDF «Plantas por tipología»).
+  // Archivo por piso, proporción del marco (ancho x alto) y punto de cada unidad en % del marco.
+  // Las plantas 3D renderizadas van en assets/img/plantas3d/<archivo>.webp con el mismo encuadre;
+  // se activan con imagenes.plantas3d.
   plantas: {
+    formato: "svg",
     archivo: {"PB": "pb", "1": "1-4", "2": "1-4", "3": "1-4", "4": "1-4", "5": "5-6", "6": "5-6", "7": "7-8", "8": "7-8", "T": "t"},
-    ancho: 2888, alto: 5200,
-    puntos: {"1-01": [21.44, 23.69], "1-02": [41.53, 23.67], "1-03": [64.65, 23.67], "1-04": [86.15, 23.68], "1-05": [21.44, 80.67], "1-06": [41.53, 80.65], "1-07": [64.65, 80.65], "1-08": [86.15, 80.66], "2-01": [21.44, 23.69], "2-02": [41.53, 23.67], "2-03": [64.65, 23.67], "2-04": [86.15, 23.68], "2-05": [21.44, 80.67], "2-06": [41.53, 80.65], "2-07": [64.65, 80.65], "2-08": [86.15, 80.66], "3-01": [21.44, 23.69], "3-02": [41.53, 23.67], "3-03": [64.65, 23.67], "3-04": [86.15, 23.68], "3-05": [21.44, 80.67], "3-06": [41.53, 80.65], "3-07": [64.65, 80.65], "3-08": [86.15, 80.66], "4-01": [21.44, 23.69], "4-02": [41.53, 23.67], "4-03": [64.65, 23.67], "4-04": [86.15, 23.68], "4-05": [21.44, 80.67], "4-06": [41.53, 80.65], "4-07": [64.65, 80.65], "4-08": [86.15, 80.66], "5-01": [15.81, 26.98], "5-02": [42.65, 27.18], "5-03": [57.7, 27.18], "5-04": [84.82, 27.02], "5-05": [14.54, 83.17], "5-06": [42.65, 82.72], "5-07": [57.7, 82.72], "5-08": [85.85, 83.15], "6-01": [15.81, 26.98], "6-02": [42.65, 27.18], "6-03": [57.7, 27.18], "6-04": [84.82, 27.02], "6-05": [14.54, 83.17], "6-06": [42.65, 82.72], "6-07": [57.7, 82.72], "6-08": [85.85, 83.15], "7-01": [15.65, 27.05], "7-02": [51.54, 27.06], "7-03": [86.98, 27.03], "7-04": [15.19, 83.5], "7-05": [50.62, 83.47], "7-06": [86.52, 83.48], "8-01": [15.65, 27.05], "8-02": [51.54, 27.06], "8-03": [86.98, 27.03], "8-04": [15.19, 83.5], "8-05": [50.62, 83.47], "8-06": [86.52, 83.48]}
+    ancho: 444, alto: 698,
+    puntos: {"1-01": [14.8, 11.29], "1-02": [37.64, 11.29], "1-03": [62.7, 11.29], "1-04": [86.73, 11.29], "1-05": [14.8, 83.75], "1-06": [37.64, 83.75], "1-07": [62.7, 83.75], "1-08": [86.73, 83.75], "2-01": [14.8, 11.29], "2-02": [37.64, 11.29], "2-03": [62.7, 11.29], "2-04": [86.73, 11.29], "2-05": [14.8, 83.75], "2-06": [37.64, 83.75], "2-07": [62.7, 83.75], "2-08": [86.73, 83.75], "3-01": [14.8, 11.29], "3-02": [37.64, 11.29], "3-03": [62.7, 11.29], "3-04": [86.73, 11.29], "3-05": [14.8, 83.75], "3-06": [37.64, 83.75], "3-07": [62.7, 83.75], "3-08": [86.73, 83.75], "4-01": [14.8, 11.29], "4-02": [37.64, 11.29], "4-03": [62.7, 11.29], "4-04": [86.73, 11.29], "4-05": [14.8, 83.75], "4-06": [37.64, 83.75], "4-07": [62.7, 83.75], "4-08": [86.73, 83.75], "5-01": [11.42, 11.75], "5-02": [42.07, 11.75], "5-03": [58.29, 11.75], "5-04": [88.2, 11.75], "5-05": [11.42, 84.04], "5-06": [42.07, 83.48], "5-07": [58.29, 83.48], "5-08": [88.2, 84.04], "6-01": [11.42, 11.75], "6-02": [42.07, 11.75], "6-03": [58.29, 11.75], "6-04": [88.2, 11.75], "6-05": [11.42, 84.04], "6-06": [42.07, 83.48], "6-07": [58.29, 83.48], "6-08": [88.2, 84.04], "7-01": [11.55, 12.32], "7-02": [50.9, 12.32], "7-03": [89.53, 12.32], "7-04": [10.81, 84.7], "7-05": [49.73, 84.7], "7-06": [89.53, 84.7], "8-01": [11.55, 12.32], "8-02": [50.9, 12.32], "8-03": [89.53, 12.32], "8-04": [10.81, 84.7], "8-05": [49.73, 84.7], "8-06": [89.53, 84.7]}
+  },
+
+  // Planta de cada tipología (se ve en la tarjeta, en «Plano» de la unidad y en la ficha).
+  // Las unidades que no siguen la planta de su tipología se indican aparte (2 dorm. central, 7° y 8°).
+  plantasTipo: {
+    tipologia: { A: "tipologias/A/planta.svg", B: "tipologias/B/planta.svg", C: "tipologias/C/planta.svg", D: "tipologias/D/planta.svg" },
+    unidad: { "7-02": "tipologias/D/planta-central.svg", "7-05": "tipologias/D/planta-central.svg",
+              "8-02": "tipologias/D/planta-central.svg", "8-05": "tipologias/D/planta-central.svg" }
   },
 
   // Puntos de amenities en PB y Terraza (posición en % de la planta).

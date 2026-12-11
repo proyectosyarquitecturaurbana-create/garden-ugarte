@@ -17,10 +17,12 @@
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const leer = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
-  const S = { planta: "2d", datos: null, vista: null, piso: null, unidad: null, unidadModelo: null, panel: "tour", render: 1, comp: [] };
+  const S = { planta: "2d", datos: null, vista: null, piso: null, unidad: null, unidadModelo: null, panel: "tour", plano: "2d", render: 1, comp: [] };
   const nombrePiso = p => p === "PB" ? "Planta baja" : p === "T" ? "Terraza" : `Piso ${p}`;
   const unidad = c => S.datos.unidades.find(u => u.codigo === c);
   const tipologia = u => S.datos.tipologias.find(t => t.tipologia === u.tipologia) || {};
+  // planta (vector) de la tipología de la unidad, o null
+  const plantaTipo = u => { const P = CFG.plantasTipo || {}; const f = (P.unidad || {})[u.codigo] || (P.tipologia || {})[u.tipologia]; return f ? "assets/img/" + f : null; };
   const disponibles = lista => lista.filter(u => u.estado === "Disponible").length;
   const ESTADO_TXT = { Disponible: "Disponible", Reservado: "Reservada", Vendido: "Vendida" };
 
@@ -231,7 +233,7 @@
       const r = PL.alto / PL.ancho, yy = v => +(v * r).toFixed(2), s = 2.1;
       const tres = S.planta === "3d" && IMG.plantas3d;
       svg.setAttribute("viewBox", `0 0 100 ${yy(100)}`);
-      let h = `<image href="assets/img/${tres ? "plantas3d" : "plantas"}/${esc(arch)}.webp" x="0" y="0" width="100" height="${yy(100)}" preserveAspectRatio="xMidYMid meet"/>`;
+      let h = `<image href="assets/img/${tres ? "plantas3d" : "plantas"}/${esc(arch)}.${tres ? "webp" : PL.formato || "webp"}" x="0" y="0" width="100" height="${yy(100)}" preserveAspectRatio="xMidYMid meet"/>`;
       h += p.unidades.map(u => {
         const pt = (PL.puntos || {})[u.codigo] || [u.x, u.y];
         const px = pt[0], py = yy(pt[1]), w = 7.4 * s, hh = 2.8 * s;
@@ -312,8 +314,10 @@
     history.replaceState(null, "", `#pisos/${encodeURIComponent(u.codigo)}`);
   }
   function renderTarjeta(u) {
+    const pl = plantaTipo(u);
     return IMG.renders
       ? `<img src="assets/img/tipologias/${esc(u.tipologia)}/render-${S.render}.webp" alt="Render de ${esc(tipologia(u).nombre || u.tipo)}">`
+      : pl ? `<img class="planta-tipo" src="${esc(pl)}" alt="Planta de ${esc(tipologia(u).nombre || u.tipo)}">`
       : `<div class="pendiente"><span>Render · ${esc(tipologia(u).nombre || u.tipo)}</span></div>`;
   }
   function cerrarTarjeta(hash = true) {
@@ -387,11 +391,16 @@
         break;
       case "vistas":
         h = `<div class="panel-u">${prox("Vistas · Unidad " + esc(u.codigo), "Lo que vas a ver", "Vistas reales desde la unidad y el balcón, según su piso y orientación.")}</div>`; break;
-      case "plano":
-        h = IMG.renders
-          ? `<div class="panel-u claro"><img src="assets/img/tipologias/${esc(u.tipologia)}/planta-3d.webp" alt="Planta 3D amoblada de ${nom}" style="max-width:100%;max-height:100%;border-radius:18px;box-shadow:var(--sombra)"></div>`
-          : `<div class="panel-u">${prox("Plano 3D · " + nom, "Planta amoblada", "Planta 3D con el equipamiento sugerido de cada ambiente.")}</div>`;
+      case "plano": {
+        // planta 2D de la tipología (vector) y, cuando estén los renders, la planta 3D amoblada
+        const pl = plantaTipo(u), tres = IMG.renders && (S.plano === "3d" || !pl);
+        const seg = IMG.renders && pl ? `<div class="segmento plano-seg" role="group" aria-label="Ver la planta en 2D o en 3D"><button data-plano="2d" aria-pressed="${!tres}">2D</button><button data-plano="3d" aria-pressed="${tres}">3D</button></div>` : "";
+        h = tres
+          ? `<div class="panel-u claro">${seg}<img class="plano-u" src="assets/img/tipologias/${esc(u.tipologia)}/planta-3d.webp" alt="Planta 3D amoblada de ${nom}"></div>`
+          : pl ? `<div class="panel-u claro">${seg}<figure class="plano-u"><img src="${esc(pl)}" alt="Planta de ${nom}"><figcaption>${nom}<small>Planta tipo · medidas y equipamiento orientativos</small></figcaption></figure></div>`
+          : `<div class="panel-u">${prox("Plano · " + nom, "Planta amoblada", "Planta con el equipamiento sugerido de cada ambiente.")}</div>`;
         break;
+      }
       case "terminaciones":
         h = `<div class="panel-u claro"><div class="terminaciones">
           <figure><div class="foto"><div class="pendiente"><span>Próximamente</span></div></div><figcaption><b>Estándar</b><span>Pisos, revestimientos y carpinterías incluidos.</span></figcaption></figure>
@@ -425,8 +434,10 @@
     const fila = (k, v) => `<div class="fila"><span>${k}</span><b>${esc(v)}</b></div>`;
     const amb = u.ambientesDetalle || [];
     const wa = linkWA(`Hola, quiero información sobre la unidad ${u.codigo} de ${S.datos.proyecto.nombre || "Ugarte City Gardens"}.`);
+    const pl = plantaTipo(u);
     $("#fichaTitulo").textContent = `Unidad ${u.codigo}`;
     $("#fichaCuerpo").innerHTML =
+      (pl ? `<figure class="ficha-planta"><img src="${esc(pl)}" alt="Planta de ${esc(t.nombre || u.tipo)}"></figure>` : "") +
       fila("Tipología", t.nombre || u.tipo) + fila("Piso", nombrePiso(u.piso)) + fila("Estado", ESTADO_TXT[u.estado]) +
       fila("Valor", u.estado === "Vendido" ? "—" : u.mostrarPrecio && u.precio ? "USD " + fmt(u.precio) : "Consultar") +
       fila("Superficie total", fmt(u.m2_total) + " m²") + fila("Superficie cubierta", fmt(u.m2_cubiertos) + " m²") +
@@ -581,6 +592,8 @@
     $("#unidadPanel").addEventListener("click", e => {
       const g = e.target.closest("[data-g]");
       if (g) { $("#galImg").src = g.querySelector("img").src; $$("#unidadPanel [data-g]").forEach(x => x.setAttribute("aria-pressed", x === g)); }
+      const pb = e.target.closest("[data-plano]");
+      if (pb) { S.plano = pb.dataset.plano; pintarUnidad(); }
     });
     $("#unidadPanel").addEventListener("change", e => {
       if (e.target.id === "compA") S.comp[0] = e.target.value;

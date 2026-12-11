@@ -271,6 +271,16 @@ main{position:absolute;inset:0}
 .panel-u .tira button{width:84px;height:56px;border-radius:10px;border:2px solid transparent;padding:0;overflow:hidden;background:rgba(255,255,255,.14)}
 .panel-u .tira button[aria-pressed="true"]{border-color:#fff}
 .panel-u .tira img{width:100%;height:100%;object-fit:cover}
+/* Planta tipo (vector) en tarjeta, panel «Plano» y ficha */
+.tarjeta-render img.planta-tipo{object-fit:contain;padding:12px;background:#F6F4EE}
+.panel-u figure.plano-u{margin:0;height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.panel-u figure.plano-u img{flex:1;min-height:0;max-width:100%;object-fit:contain;background:#fff;border-radius:18px;padding:18px;box-shadow:var(--sombra)}
+.panel-u figure.plano-u figcaption{font:600 13px var(--ui);color:var(--tinta);text-align:center}
+.panel-u figure.plano-u figcaption small{display:block;font-weight:500;font-size:11.5px;color:var(--tinta-2);margin-top:2px}
+.panel-u img.plano-u{max-width:100%;max-height:100%;border-radius:18px;box-shadow:var(--sombra)}
+.panel-u .plano-seg{position:absolute;top:76px;left:50%;transform:translateX(-50%);z-index:2}
+.ficha-planta{margin:14px 0 6px;padding:14px;border-radius:16px;background:#F6F4EE;display:grid;place-items:center}
+.ficha-planta img{display:block;max-width:100%;max-height:340px}
 .prox{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;padding:120px 24px 60px;
   background:radial-gradient(80% 70% at 50% 45%,#1B2A20,#0B120E)}
 .prox div{max-width:420px}
@@ -443,4 +453,6 @@ main{position:absolute;inset:0}
   .ficha{position:static;box-shadow:none;max-height:none;width:100%}
   .ficha .sec-acc,.ficha [data-cerrar]{display:none !important}
   .ficha::backdrop{display:none}
+  .ficha-planta{break-inside:avoid}
+  .ficha-planta img{max-height:110mm}
 }

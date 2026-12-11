@@ -1,110 +1,65 @@
 #!/usr/bin/env python3
-"""Convierte las plantas pintadas (PDF vectorial, una por archivo) en WebP con fondo transparente
-y calcula dónde va el punto de cada unidad, leyendo los rótulos del PDF ("1 Dormitorio", "Monoambiente"...).
+"""Pasa el PDF vectorial «Plantas por tipología» a SVG para el sitio, sin rasterizar ni comprimir.
 
 Uso:
-  python3 tools/plantas/preparar.py --salida assets/img/plantas pb=<PB.pdf> 1-4=<1-4.pdf> 5-6=<5-6.pdf> 7-8=<7-8.pdf> t=<terraza.pdf>
+  python3 -I tools/plantas/preparar.py "Plantas por tipologia - monocromatico.pdf"
 
-- Todas se recortan con el MISMO marco (unión de los dibujos), así al cambiar de piso el edificio no salta.
-- Se quita solo el blanco de afuera del edificio (el que toca el borde); los ambientes blancos quedan.
-- Escribe <salida>/plantas.json con el tamaño y la posición (%) de cada rótulo de unidad, por imagen.
+Qué hace:
+- Páginas 1–5 (plantas generales PB, 1°–4°, 5°–6°, 7°–8°, terraza) → assets/img/plantas/<piso>.svg,
+  todas con el MISMO marco (así al cambiar de piso el edificio no salta).
+- Páginas 6–10 (plantas tipo) → assets/img/tipologias/<A|B|C|D>/planta.svg y D/planta-central.svg,
+  cada una recortada a su dibujo.
+- Saca el blanco de la hoja (afuera del edificio queda transparente) y los títulos/leyendas del PDF
+  (el sitio pone los suyos). El dibujo queda 100 % vectorial.
+- Si hay Node, lo pasa por svgo (3 decimales de punto tipográfico: no se nota ni con zoom x50)
+  para que pese ~6 veces menos.
+Si el PDF cambia de diagramación, medir de nuevo los marcos (MARCO y TIPO) y los puntos
+de config.plantas.puntos.
 """
-import argparse, json, os, re, subprocess, tempfile
-import numpy as np
-from PIL import Image, ImageDraw
+import os, re, subprocess, sys, tempfile
 
-DPI = int(os.environ.get('PLANTAS_DPI', '700'))
-ESC = DPI / 72.0
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+M = 6  # margen en pt
+GENERAL = {1: 'pb', 2: '1-4', 3: '5-6', 4: '7-8', 5: 't'}
+MARCO = (81 - M, 104 - M, 513 + M, 790 + M)  # unión de los dibujos de las páginas 1–5, en pt
+TIPO = {  # página: (destino, marco del dibujo en pt)
+    6: ('tipologias/B/planta.svg', (169, 193, 425, 727)),          # Monoambiente 47 m² (1°–4°)
+    7: ('tipologias/C/planta.svg', (165, 189, 431, 731)),          # 1 Dormitorio 60 m² (1°–4°)
+    8: ('tipologias/A/planta.svg', (198, 192, 397, 728)),          # Monoambiente 42 m² (5°–6°)
+    9: ('tipologias/D/planta.svg', (171, 188, 424, 732)),          # 2 Dormitorios 75 m² lateral (5°–8°)
+    10: ('tipologias/D/planta-central.svg', (76, 193, 518, 727)),  # 2 Dormitorios 75 m² central (7°–8°)
+}
 
-def render(pdf, tmp):
-    base = os.path.join(tmp, 'r')
-    subprocess.run(['pdftoppm', '-r', str(DPI), '-png', '-singlefile', pdf, base], check=True)
-    return Image.open(base + '.png').convert('RGB')
-
-def palabras(pdf):
-    t = subprocess.run(['pdftotext', '-bbox', pdf, '-'], capture_output=True, text=True).stdout
-    return [(float(a), float(b), float(c), float(d), w) for a, b, c, d, w in
-            re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<', t)]
-
-def rotulos(W):
-    out = []
-    for i, (x0, y0, x1, y1, w) in enumerate(W):
-        if w.startswith('Monoambiente') or w.startswith('Dormitorio'):
-            xs = x0
-            if w.startswith('Dormitorio') and i and abs(W[i-1][1] - y0) < 1 and x0 - W[i-1][2] < 6:
-                xs = W[i-1][0]; w = W[i-1][4] + ' ' + w
-            out.append(dict(t=w, x=(xs + x1) / 2, y=y0))
-    return out
-
-def titulo_y(W):
-    ys = [y0 for x0, y0, x1, y1, w in W if 'PISO' in w or w in ('PLANTA', 'BAJA')]
-    return min(ys) if ys else None
-
-def sin_fondo(img):
-    a = np.asarray(img).astype(np.int16)
-    mn = a.min(axis=2)
-    blanco = ((mn > 236) * 255).astype(np.uint8)
-    m = Image.fromarray(blanco, 'L').copy()
-    H, W = blanco.shape
-    sem = [(x, 0) for x in range(0, W, 40)] + [(x, H-1) for x in range(0, W, 40)] + [(0, y) for y in range(0, H, 40)] + [(W-1, y) for y in range(0, H, 40)]
-    for s in sem:
-        if m.getpixel(s) == 255: ImageDraw.floodfill(m, s, 128)
-    afuera = np.asarray(m) == 128
-    # un poco de margen para tomar el borde suavizado de las líneas
-    from PIL import ImageFilter
-    dil = np.asarray(Image.fromarray(afuera.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(5))) > 0
-    rgb = a.astype(np.float32)
-    alfa = np.ones((H, W), np.float32)
-    # blanco -> transparente (color to alpha) en la zona de afuera
-    aa = (255 - rgb).max(axis=2) / 255.0
-    aa = np.clip(aa * 1.15, 0, 1)
-    alfa[dil] = aa[dil]
-    alfa[afuera & (mn > 236)] = 0
-    with np.errstate(divide='ignore', invalid='ignore'):
-        nuevo = np.where(alfa[..., None] > 0, (rgb - 255 * (1 - alfa[..., None])) / alfa[..., None], 0)
-    rgb = np.where(dil[..., None], nuevo, rgb)
-    out = np.dstack([np.clip(rgb, 0, 255), alfa * 255]).astype(np.uint8)
-    return Image.fromarray(out, 'RGBA')
+def pagina(pdf, p, destino, marco, tmp):
+    crudo = os.path.join(tmp, f'p{p}.svg')
+    subprocess.run(['pdftocairo', '-svg', '-f', str(p), '-l', str(p), pdf, crudo], check=True)
+    s = open(crudo, encoding='utf-8').read()
+    s, n = re.subn(r'<path[^>]*fill="rgb\(100%, 100%, 100%\)"[^>]*d="M 0\.0078125 0 L 595\.45[^"]*"/>\n', '', s, count=1)
+    if n != 1: sys.exit(f'página {p}: no encontré el fondo de la hoja')
+    x0, y0, x1, y1 = marco
+    # los textos del PDF (títulos, leyendas, «ubicación») quedan fuera del marco: se borran
+    s = re.sub(r'<g fill="[^"]*" fill-opacity="1">\n<use xlink:href="#glyph-[^"]*" x="[\d.]+" y="([\d.]+)"/>\n</g>\n',
+               lambda m: '' if not (y0 <= float(m.group(1)) <= y1 + 4) else m.group(0), s)
+    w, h = x1 - x0, y1 - y0
+    s = re.sub(r'<svg ([^>]*?)width="[^"]*" height="[^"]*" viewBox="[^"]*"',
+               f'<svg \\1width="{w}" height="{h}" viewBox="{x0} {y0} {w} {h}"', s, count=1)
+    dst = os.path.join(RAIZ, 'assets', 'img', destino)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    open(dst, 'w', encoding='utf-8').write(s)
+    return dst
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--salida', required=True)
-    ap.add_argument('--margen', type=float, default=10, help='margen en puntos alrededor del dibujo')
-    ap.add_argument('--alto', type=int, default=5200, help='alto final en px (5200 alcanza para zoom x5 nítido)')
-    ap.add_argument('--calidad', type=int, default=92)
-    ap.add_argument('pares', nargs='+')
-    a = ap.parse_args()
-    os.makedirs(a.salida, exist_ok=True)
-    datos = {}
+    if len(sys.argv) != 2: sys.exit(__doc__)
+    pdf = os.path.abspath(sys.argv[1]); hechos = []
     with tempfile.TemporaryDirectory() as tmp:
-        for par in a.pares:
-            nom, pdf = par.split('=', 1)
-            img = render(pdf, tmp); W = palabras(pdf)
-            ty = titulo_y(W)
-            d_ = ImageDraw.Draw(img)
-            for x0_, y0_, x1_, y1_, w_ in W:
-                if 'PISO' in w_ or w_ in ('PLANTA', 'BAJA') or '°' in w_:
-                    d_.rectangle([(x0_ - 2) * ESC, (y0_ - 2) * ESC, (x1_ + 2) * ESC, (y1_ + 2) * ESC], fill='white')
-            g = np.asarray(img).min(axis=2) < 236
-            if ty: g[int((ty - 3) * ESC):, :] = False   # sin el rótulo del piso
-            ys, xs = np.where(g)
-            datos[nom] = dict(img=img, bbox=(xs.min(), ys.min(), xs.max(), ys.max()), rot=rotulos(W))
-    # marco común
-    x0 = min(d['bbox'][0] for d in datos.values()); y0 = min(d['bbox'][1] for d in datos.values())
-    x1 = max(d['bbox'][2] for d in datos.values()); y1 = max(d['bbox'][3] for d in datos.values())
-    m = int(a.margen * ESC); x0 -= m; y0 -= m; x1 += m; y1 += m
-    cw, ch = x1 - x0, y1 - y0
-    esc = a.alto / ch; fw, fh = round(cw * esc), a.alto
-    meta = dict(ancho=fw, alto=fh, imagenes={})
-    for nom, d in datos.items():
-        rec = d['img'].crop((x0, y0, x1, y1))
-        t = sin_fondo(rec).resize((fw, fh), Image.LANCZOS)
-        p = os.path.join(a.salida, nom + '.webp')
-        t.save(p, 'WEBP', quality=a.calidad, method=6, alpha_quality=100)
-        rot = [dict(t=r['t'], x=round((r['x'] * ESC - x0) / cw * 100, 2), y=round((r['y'] * ESC - y0) / ch * 100, 2)) for r in d['rot']]
-        meta['imagenes'][nom] = rot
-        print(f'{nom}: {fw}x{fh}  {os.path.getsize(p)/1e3:.0f} KB  {len(rot)} unidades')
-    json.dump(meta, open(os.path.join(a.salida, 'plantas.json'), 'w'), ensure_ascii=False, indent=1)
+        for p, nom in GENERAL.items(): hechos.append(pagina(pdf, p, f'plantas/{nom}.svg', MARCO, tmp))
+        for p, (dst, (a, b, c, d)) in TIPO.items(): hechos.append(pagina(pdf, p, dst, (a - M, b - M, c + M, d + M), tmp))
+    conf = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'svgo.config.cjs')
+    try:
+        for f in hechos: subprocess.run(['npx', '--yes', 'svgo@3', '--config', conf, '-q', f, '-o', f], check=True)
+    except (OSError, subprocess.CalledProcessError):
+        print('Aviso: sin svgo; los SVG quedan sin optimizar (se ven igual, pesan más).')
+    for f in hechos: print(f'{os.path.relpath(f, RAIZ)}  {os.path.getsize(f) / 1e3:.0f} KB')
 
 if __name__ == '__main__':
     main()
