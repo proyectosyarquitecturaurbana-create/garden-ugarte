@@ -41,7 +41,8 @@ y abrir http://localhost:8000/prueba-datos.html: muestra de dónde vienen los da
 Cuando lleguen los renders, se suben a estas carpetas y se activa el grupo en `imagenes` de `assets/js/config.js`:
 
 ```
-assets/img/plantas/pb.webp, 1-4.webp, 5-6.webp, 7-8.webp, t.webp   (se generan con tools/plantas/preparar.py desde los PDF pintados)
+assets/img/plantas/pb.svg, 1-4.svg, 5-6.svg, 7-8.svg, t.svg     (vector; tools/plantas/preparar.py desde el PDF «Plantas por tipología»)
+assets/img/tipologias/A … D/planta.svg, D/planta-central.svg   (planta de cada tipología, mismo script)
 assets/img/fachada/dia.webp, noche.webp               (misma cámara)
 assets/img/tipologias/A … D/render-1.webp … render-3.webp
 ```
